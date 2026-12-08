@@ -19,7 +19,7 @@ description: ops-portal webhook 网关的定位、门禁、消费方接入与机
 | hotspot | 巡检/备份告警（crontab `ALERT_WEBHOOK` 前缀） | 已接入 |
 | workwork | `backup.sh` / `deploy-changed.sh` 失败通知 + admin Go 事件 | 已接入 |
 
-- 端点：slug=`alerts`（id wh-ep-7b84acb8）；脚本侧证书默认 `~/.webhook-caller/{cert,key}.pem`，可用 `ALERT_MTLS_CERT/KEY` 覆盖；证书文件缺失时回退无证（兼容钉钉/飞书直推）。
+- 端点：slug=`alerts`（id wh-ep-7b84acb8）；服务器上脚本侧证书默认 `~/.webhook-caller/{cert,key}.pem`（证书生成后才存在，未生成时该目录为空），可用 `ALERT_MTLS_CERT/KEY` 覆盖；证书文件缺失时回退无证（兼容钉钉/飞书直推）。
 - hotspot 的 `scripts/deploy-production.sh` 里 `ALERT_WEBHOOK` 在**部署机（Mac）**环境取值，服务器 crontab 管不到。
 
 ### backup.sh 退出码语义（rc=1 按警告处理）
@@ -30,8 +30,7 @@ description: ops-portal webhook 网关的定位、门禁、消费方接入与机
 
 ## kind=service 机器证书签发实操
 
-1. 服务器上生成密钥与 CSR：`openssl req -new -newkey rsa:2048 -nodes -keyout
-   ~/.webhook-caller/key.pem -out /tmp/x.csr -subj /CN=ops-alerts`（0600 密钥）。
+1. 服务器上生成密钥与 CSR（0600 密钥）：`openssl req -new -newkey rsa:2048 -nodes -keyout ~/.webhook-caller/key.pem -out /tmp/x.csr -subj /CN=ops-alerts`。
 2. CF API 签发（凭据在服务器 `~/ops-portal/.env` 的 `CF_API_TOKEN`/`CF_ZONE_ID`，
    token 有 IP 白名单仅服务器可用；与 `agentcerts.go` 的 `cfIssueClientCert` 同款）：
    `POST https://api.cloudflare.com/client/v4/zones/{zone}/client_certificates`，
@@ -39,22 +38,25 @@ description: ops-portal webhook 网关的定位、门禁、消费方接入与机
    **坑（400 code 1462 "Failed to parse input CSR"）**：必须像 Go 版一样
    把 PEM 真实换行替换为字面反斜杠+n 后**手工拼 JSON 字符串**；若用 `json.dumps`，
    已替换的 `\n` 会被再转义一层导致 CF 解析 CSR 失败。
-3. portal 登记（路由为 `requireRole("ops.admin")`，持该角色证书如 `~/.backup-caller` 调用）：
+3. portal 登记（路由为 `requireRole("ops.admin")`，持该角色的客户端证书调用；本机归档见 local-environment 的 dogod 凭据目录）：
    `POST /api/portal/certs/register`，body `{label,kind:"service",serial(大写),
    fingerprint(小写),cf_id,common_name,status:"active",expires_at,note}`。
-4. 证书产物落 `~/.webhook-caller/cert.pem`（0600）。
+4. 服务器上证书产物落 `~/.webhook-caller/cert.pem`（0600）。
 
 ## 验证命令（服务器上）
 
 ```sh
+# 以下命令均在服务器上执行；~/.webhook-caller 在证书生成后才存在
+CERT=~/.webhook-caller
 # 持证推送（期望 202）
-curl -s --cert ~/.webhook-caller/cert.pem --key ~/.webhook-caller/key.pem \
+curl -s --cert "$CERT/cert.pem" --key "$CERT/key.pem" \
   -H 'Content-Type: application/json' \
   -d '{"text":"verify"}' https://ops.yinghuoren.com/api/hooks/alerts
 # 无证推送（期望边缘 403）
 curl -s -o /dev/null -w '%{http_code}\n' -d '{}' https://ops.yinghuoren.com/api/hooks/alerts
-# 投递记录（admin 证书）
-curl -s --cert ~/.backup-caller/cert.pem --key ~/.backup-caller/key.pem \
+# 投递记录（需 ops.admin 角色客户端证书；本机归档见 local-environment 的 dogod 凭据目录）
+# 先把 ADMIN_CERT/ADMIN_KEY 指到该证书与私钥
+curl -s --cert "$ADMIN_CERT" --key "$ADMIN_KEY" \
   'https://ops.yinghuoren.com/api/portal/webhooks/deliveries?limit=2'
 ```
 
