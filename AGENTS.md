@@ -53,5 +53,5 @@ cd ui && bun run test
   - `images`（Container build & smoke (nginx & agent)）：nginx、agent 镜像真实构建 + 最小启动冒烟
   - `repo-lint`（Repo lint (compose config & shellcheck)）：三套 compose `config -q` + shellcheck
   - `gitleaks`（Secret scan (gitleaks)）：全量历史秘密扫描
-- CI 覆盖不到、必须本地/真机验证的：无。容器镜像构建、容器冒烟、Playwright E2E 全部由 CI 覆盖，本地不做 `docker build`（仅交互式调试时启动容器）；`README.md`「本地复现 e2e」仅排障用，不是提交前门禁。
+- CI 覆盖不到、必须本地/真机验证的：无。容器镜像构建、容器冒烟、Playwright E2E 全部由 CI 覆盖，本地不做 `docker build`（仅交互式调试时启动容器）；`README.md`「测试」节仅排障用，不是提交前门禁。
 - 发版/发布门禁不变：部署按 `scripts/deploy.sh` 执行（`DEPLOY_ENV=prod` 先跑生产预检；镜像 tag 与 UI 版本同源 git，回滚 = 旧 tag `up -d`），属发布动作、非日常验证门禁。
