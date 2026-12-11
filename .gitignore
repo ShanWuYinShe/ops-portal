@@ -46,3 +46,5 @@ e2e/playwright-report/
 
 # portal-agent 逐机 token 落盘文件（portal-agent-compose.yml 只读挂载进容器）
 agent-token
+.env.*
+!.env.example
