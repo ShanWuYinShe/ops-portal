@@ -26,7 +26,7 @@ services:
     networks:
       portal_net: {}
       ipvlan_docker:
-        ipv6_address: "${PORTAL_IPV6:-2605:a141:2322:2623:1::30}"
+        ipv6_address: "${PORTAL_IPV6:-fd00::2}"
     # 生产经 CF 回源，不占宿主机 443（443 已被 xray-forward 占用）
     ports: !override []
 
