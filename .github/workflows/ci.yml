@@ -154,12 +154,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Build backend image
         run: |
-          docker build -t ops-portal-backend:ci \
-            -f services/portal-backend/Dockerfile \
+          docker buildx build --load \
+            --tag ops-portal-backend:ci \
+            --file services/portal-backend/Dockerfile \
             --build-arg UI_VERSION="${GITHUB_SHA::7}" \
-            --build-arg GOPROXY=https://proxy.golang.org,direct .
+            --build-arg GOPROXY=https://proxy.golang.org,direct \
+            --cache-from type=gha,scope=ops-portal-backend \
+            --cache-to type=gha,mode=max,scope=ops-portal-backend \
+            .
 
       - name: Boot container
         run: |
@@ -208,12 +214,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Build backend image
         run: |
-          docker build -t ops-portal-backend:ci \
-            -f services/portal-backend/Dockerfile \
+          docker buildx build --load \
+            --tag ops-portal-backend:ci \
+            --file services/portal-backend/Dockerfile \
             --build-arg UI_VERSION="${GITHUB_SHA::7}" \
-            --build-arg GOPROXY=https://proxy.golang.org,direct .
+            --build-arg GOPROXY=https://proxy.golang.org,direct \
+            --cache-from type=gha,scope=ops-portal-backend \
+            .
 
       - name: Boot container
         run: |
@@ -258,7 +275,7 @@ jobs:
 
   # 静态门禁绿不等于镜像能构建：portal-nginx 在构建期在线拉 CF Origin Pull CA
   # 证书（网络/上游一动就断），portal-agent 装了 docker-cli/docker-cli-compose。
-  # 各来一发真实 docker build；并各跑最小启动冒烟（nginx 用一次性自签证书，
+  # 各来一发真实镜像构建；并各跑最小启动冒烟（nginx 用一次性自签证书，
   # agent 不接 docker.sock 也应进入心跳等待并应答 /health）。
   images:
     name: Container build & smoke (nginx & agent)
@@ -267,8 +284,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Build portal-nginx image
-        run: docker build -t ops-portal-nginx:ci services/portal-nginx
+        run: |
+          docker buildx build --load \
+            --tag ops-portal-nginx:ci \
+            --cache-from type=gha,scope=ops-portal-nginx \
+            --cache-to type=gha,mode=max,scope=ops-portal-nginx \
+            services/portal-nginx
 
       - name: portal-nginx smoke
         run: |
@@ -292,8 +316,12 @@ jobs:
 
       - name: Build portal-agent image
         run: |
-          docker build -t ops-portal-agent:ci \
-            --build-arg GOPROXY=https://proxy.golang.org,direct services/portal-agent
+          docker buildx build --load \
+            --tag ops-portal-agent:ci \
+            --build-arg GOPROXY=https://proxy.golang.org,direct \
+            --cache-from type=gha,scope=ops-portal-agent \
+            --cache-to type=gha,mode=max,scope=ops-portal-agent \
+            services/portal-agent
 
       - name: portal-agent smoke (boots without docker.sock)
         run: |
