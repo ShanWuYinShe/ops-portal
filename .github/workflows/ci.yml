@@ -156,16 +156,22 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      - name: Set image build metadata
+        run: echo "UI_VERSION=${GITHUB_SHA::7}" >> "${GITHUB_ENV}"
+
       - name: Build backend image
-        run: |
-          docker buildx build --load \
-            --tag ops-portal-backend:ci \
-            --file services/portal-backend/Dockerfile \
-            --build-arg UI_VERSION="${GITHUB_SHA::7}" \
-            --build-arg GOPROXY=https://proxy.golang.org,direct \
-            --cache-from type=gha,scope=ops-portal-backend \
-            --cache-to type=gha,mode=max,scope=ops-portal-backend \
-            .
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: services/portal-backend/Dockerfile
+          push: false
+          load: true
+          tags: ops-portal-backend:ci
+          build-args: |
+            UI_VERSION=${{ env.UI_VERSION }}
+            GOPROXY=https://proxy.golang.org,direct
+          cache-from: type=gha,scope=ops-portal-backend
+          cache-to: type=gha,mode=max,scope=ops-portal-backend
 
       - name: Boot container
         run: |
@@ -222,15 +228,21 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      - name: Set image build metadata
+        run: echo "UI_VERSION=${GITHUB_SHA::7}" >> "${GITHUB_ENV}"
+
       - name: Build backend image
-        run: |
-          docker buildx build --load \
-            --tag ops-portal-backend:ci \
-            --file services/portal-backend/Dockerfile \
-            --build-arg UI_VERSION="${GITHUB_SHA::7}" \
-            --build-arg GOPROXY=https://proxy.golang.org,direct \
-            --cache-from type=gha,scope=ops-portal-backend \
-            .
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: services/portal-backend/Dockerfile
+          push: false
+          load: true
+          tags: ops-portal-backend:ci
+          build-args: |
+            UI_VERSION=${{ env.UI_VERSION }}
+            GOPROXY=https://proxy.golang.org,direct
+          cache-from: type=gha,scope=ops-portal-backend
 
       - name: Boot container
         run: |
@@ -287,12 +299,14 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build portal-nginx image
-        run: |
-          docker buildx build --load \
-            --tag ops-portal-nginx:ci \
-            --cache-from type=gha,scope=ops-portal-nginx \
-            --cache-to type=gha,mode=max,scope=ops-portal-nginx \
-            services/portal-nginx
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: services/portal-nginx
+          push: false
+          load: true
+          tags: ops-portal-nginx:ci
+          cache-from: type=gha,scope=ops-portal-nginx
+          cache-to: type=gha,mode=max,scope=ops-portal-nginx
 
       - name: portal-nginx smoke
         run: |
@@ -315,13 +329,16 @@ jobs:
           exit 1
 
       - name: Build portal-agent image
-        run: |
-          docker buildx build --load \
-            --tag ops-portal-agent:ci \
-            --build-arg GOPROXY=https://proxy.golang.org,direct \
-            --cache-from type=gha,scope=ops-portal-agent \
-            --cache-to type=gha,mode=max,scope=ops-portal-agent \
-            services/portal-agent
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: services/portal-agent
+          push: false
+          load: true
+          tags: ops-portal-agent:ci
+          build-args: |
+            GOPROXY=https://proxy.golang.org,direct
+          cache-from: type=gha,scope=ops-portal-agent
+          cache-to: type=gha,mode=max,scope=ops-portal-agent
 
       - name: portal-agent smoke (boots without docker.sock)
         run: |
