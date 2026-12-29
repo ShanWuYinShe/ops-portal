@@ -36,7 +36,7 @@ cd ui && bun run test
 
 重活（全量单测、镜像构建、容器冒烟、E2E、compose 校验、gitleaks）一律交给 GitHub Actions，本地只跑秒级检查。
 完整流程见全局 skill `github-ci-flow`：开发分支推送 → `gh pr create` → `gh pr checks --watch` 全绿 →
-`gh pr merge --rebase --delete-branch` → 本地 `git pull --ff-only` 并清理 worktree。
+`gh pr merge --rebase --delete-branch` → 本地 `git pull --ff-only`。worktree 交由当前 harness 管理。
 
 - 本地（提交前，秒级）：
   - `gofmt -l services/portal-backend/ services/portal-agent/ services/opshttp/`（应无输出，实测约 0.03s）
